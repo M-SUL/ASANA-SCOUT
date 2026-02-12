@@ -252,4 +252,81 @@ def build_fields_table(hierarchy: Dict[str, Any]) -> str:
     return output.getvalue()
 
 
+def build_fields_options(hierarchy: Dict[str, Any]) -> str:
+    """
+    Convert the raw hierarchy produced by `AsanaCollector` into a CSV table
+    of enum options per custom field.
+
+    - Only considers fields whose options have `"resource_type": "enum_option"`.
+    - Each column header is "<project name> | <field name>".
+    - Each row under a column is the name of an enum option for that field.
+    - If fields have different numbers of options, shorter columns are padded
+      with empty cells.
+
+    The function returns the CSV content as a string.
+    """
+    teams = hierarchy.get("teams", []) or []
+
+    # Collect columns as (header, [option names...])
+    columns: List[Dict[str, Any]] = []
+    seen_headers = set()
+
+    for team in teams:
+        team_name = team.get("name") or f"Team {team.get('gid', '')}"
+        projects = team.get("projects", []) or []
+
+        for project in projects:
+            project_name = project.get("name") or f"Project {project.get('gid', '')}"
+
+            fields = project.get("custom_fields", []) or []
+            for field in fields:
+                custom_field = field.get("custom_field") or field
+                field_name = custom_field.get("name") or f"Field {custom_field.get('gid', '')}"
+
+                # Collect enum options only (resource_type == "enum_option").
+                enum_options = custom_field.get("enum_options", []) or []
+                option_names: List[str] = [
+                    opt.get("name")
+                    for opt in enum_options
+                    if opt.get("resource_type") == "enum_option" and opt.get("name")
+                ]
+
+                if not option_names:
+                    continue
+
+                # Include team, project, and field name in the header.
+                # Example:
+                # "DNR - Vertical Platforms | AJ Vertical - Economy | Local - Content Type"
+                header = f"{team_name} | {project_name} | {field_name}"
+
+                # Avoid duplicate columns for the same project+field.
+                if header in seen_headers:
+                    continue
+                seen_headers.add(header)
+
+                columns.append({"header": header, "options": option_names})
+
+    if not columns:
+        return ""
+
+    headers = [col["header"] for col in columns]
+    max_rows = max(len(col["options"]) for col in columns)
+
+    rows: List[List[str]] = []
+    for row_idx in range(max_rows):
+        row: List[str] = []
+        for col in columns:
+            options_list: List[str] = col["options"]
+            value = options_list[row_idx] if row_idx < len(options_list) else ""
+            row.append(value)
+        rows.append(row)
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(headers)
+    writer.writerows(rows)
+
+    return output.getvalue()
+
+
 
