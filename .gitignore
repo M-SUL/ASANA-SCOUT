@@ -1,7 +1,7 @@
 venv/
 .env
-src/test_client.py
+src/for_test/*
 src/__pycache__
 old_test.py
-asana_hierarchy.json
-src/asana_mindmap.json
+*.json
+*.markdown

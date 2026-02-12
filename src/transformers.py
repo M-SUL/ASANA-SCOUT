@@ -103,3 +103,31 @@ def build_projects_hierarchy(hierarchy: Dict[str, Any]) -> Dict[str, Any]:
 
     return _make_node("Asana Projects", children=team_nodes)
 
+
+def build_projects_markdown(hierarchy: Dict[str, Any]) -> str:
+    """
+    Convert the raw hierarchy produced by `AsanaCollector` into an
+    indented markdown list of teams and their projects, e.g.:
+
+    # Teams
+    - Team Alpha
+      - Project A
+      - Project B
+    - Team Beta
+      - Project C
+    """
+    lines: List[str] = ["# Teams"]
+
+    teams = hierarchy.get("teams", []) or []
+    for team in teams:
+        team_name = team.get("name") or f"Team {team.get('gid', '')}"
+        lines.append(f"- {team_name}")
+
+        projects = team.get("projects", []) or []
+        for project in projects:
+            project_name = project.get("name") or f"Project {project.get('gid', '')}"
+            # Two spaces indent before nested project bullet
+            lines.append(f"  - {project_name}")
+
+    return "\n".join(lines)
+
