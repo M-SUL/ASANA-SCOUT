@@ -43,11 +43,11 @@ class AsanaCollector:
 
         teams = self.client.get_teams()
         for team in teams:
-            logger.info("Collecting projects for team: %s", team.get("name", team_gid))
             team_entry: Dict[str, Any] = dict(team)
             team_entry["projects"] = []
 
             team_gid = team.get("gid")
+            print("Collecting projects for team: {}".format(team.get("name", team_gid)))
             if not team_gid:
                 hierarchy["teams"].append(team_entry)
                 continue
