@@ -1,3 +1,5 @@
+import csv
+import io
 from typing import Any, Dict, List
 
 
@@ -130,4 +132,63 @@ def build_projects_markdown(hierarchy: Dict[str, Any]) -> str:
             lines.append(f"  - {project_name}")
 
     return "\n".join(lines)
+
+
+def build_sections_table(hierarchy: Dict[str, Any]) -> str:
+    """
+    Convert the raw hierarchy produced by `AsanaCollector` into a CSV table
+    of sections per project.
+
+    - Each column header is "<team name> | <project name>".
+    - Each row under a column is the name of a section belonging to that project.
+    - If projects have different numbers of sections, shorter columns are padded
+      with empty cells.
+
+    The function returns the CSV content as a string.
+    """
+    teams = hierarchy.get("teams", []) or []
+
+    # Collect columns as (header, [section names...])
+    columns: List[Dict[str, Any]] = []
+
+    for team in teams:
+        team_name = team.get("name") or f"Team {team.get('gid', '')}"
+        projects = team.get("projects", []) or []
+    
+        for project in projects:
+            project_name = project.get("name") or f"Project {project.get('gid', '')}"
+            header = f"{team_name} | {project_name}"
+
+            sections = project.get("sections", []) or []
+            section_names: List[str] = [
+                (section.get("name") or f"Section {section.get('gid', '')}")
+                for section in sections
+            ]
+
+            columns.append({"header": header, "sections": section_names})
+
+    if not columns:
+        # No projects / sections, return just an empty string.
+        return ""
+
+    headers = [col["header"] for col in columns]
+    max_rows = max(len(col["sections"]) for col in columns)
+
+    # Build CSV rows, padding with empty strings where needed.
+    rows: List[List[str]] = []
+    for row_idx in range(max_rows):
+        row: List[str] = []
+        for col in columns:
+            sections_list: List[str] = col["sections"]
+            value = sections_list[row_idx] if row_idx < len(sections_list) else ""
+            row.append(value)
+        rows.append(row)
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(headers)
+    writer.writerows(rows)
+
+    return output.getvalue()
+
 
