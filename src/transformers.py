@@ -154,7 +154,7 @@ def build_sections_table(hierarchy: Dict[str, Any]) -> str:
     for team in teams:
         team_name = team.get("name") or f"Team {team.get('gid', '')}"
         projects = team.get("projects", []) or []
-    
+
         for project in projects:
             project_name = project.get("name") or f"Project {project.get('gid', '')}"
             header = f"{team_name} | {project_name}"
@@ -190,5 +190,66 @@ def build_sections_table(hierarchy: Dict[str, Any]) -> str:
     writer.writerows(rows)
 
     return output.getvalue()
+
+
+def build_fields_table(hierarchy: Dict[str, Any]) -> str:
+    """
+    Convert the raw hierarchy produced by `AsanaCollector` into a CSV table
+    of custom fields per project.
+
+    - Each column header is "<team name> | <project name>".
+    - Each row under a column is the name of a custom field attached
+      to that project.
+    - If projects have different numbers of fields, shorter columns are padded
+      with empty cells.
+
+    The function returns the CSV content as a string.
+    """
+    teams = hierarchy.get("teams", []) or []
+
+    # Collect columns as (header, [field names...])
+    columns: List[Dict[str, Any]] = []
+
+    for team in teams:
+        team_name = team.get("name") or f"Team {team.get('gid', '')}"
+        projects = team.get("projects", []) or []
+
+        for project in projects:
+            project_name = project.get("name") or f"Project {project.get('gid', '')}"
+            header = f"{team_name} | {project_name}"
+
+            # `custom_fields` in the collector are the project's custom field settings.
+            fields = project.get("custom_fields", []) or []
+            field_names: List[str] = [
+                (field.get("custom_field", {}).get("name")
+                 or field.get("name")
+                 or f"Field {field.get('gid', '')}")
+                for field in fields
+            ]
+
+            columns.append({"header": header, "fields": field_names})
+
+    if not columns:
+        return ""
+
+    headers = [col["header"] for col in columns]
+    max_rows = max(len(col["fields"]) for col in columns)
+
+    rows: List[List[str]] = []
+    for row_idx in range(max_rows):
+        row: List[str] = []
+        for col in columns:
+            fields_list: List[str] = col["fields"]
+            value = fields_list[row_idx] if row_idx < len(fields_list) else ""
+            row.append(value)
+        rows.append(row)
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(headers)
+    writer.writerows(rows)
+
+    return output.getvalue()
+
 
 
