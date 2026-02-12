@@ -4,3 +4,7 @@ src/test_client.py
 src/__pycache__
 old_test.py
 asana_hierarchy.json
+*.json
+*.csv
+src/for_test/*
+*.markdown
